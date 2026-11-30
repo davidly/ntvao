@@ -3,6 +3,9 @@ NT Virtual Apple One. Apple 1 emulator for Windows, MacOS, Linux, and real-mode 
 
 This app (like many others!) emulates an Apple 1. To invoke it in that mode, run ntvao with no arguments.
 
+The [Intel 8008 interpreter](i8008/README.md) runs 8008 programs on a
+32 KiB Apple-1 or under ntvao.
+
 Linux and MacOS vs. Windows:
 
     * 40x24 mode only works on Windows; on Linux and MacOS the whole terminal window is used. 
