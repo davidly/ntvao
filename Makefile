@@ -1,4 +1,4 @@
-CXXFLAGS = -ggdb -Ofast -fno-builtin -D DEBUG -I .
+CXXFLAGS = -ggdb -Ofast -D DEBUG -I .
 
 ntvao: ntvao.o mos6502.o
 	$(CXX) $(CXXFLAGS) ntvao.o mos6502.o -o $@

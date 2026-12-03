@@ -5,8 +5,8 @@
 //    cl /nologo ntvao.cxx mos6502.cxx /MT /Ot /Ox /Ob2 /Oi /Qpar /O2 /EHac /Zi /DDEBUG /D_AMD64_ /link ntdll.lib user32.lib /OPT:REF
 //    cl /nologo ntvao.cxx mos6502.cxx /MT /Ot /Ox /Ob2 /Oi /Qpar /O2 /EHac /Zi /DNDEBUG /D_AMD64_ /link ntdll.lib user32.lib /OPT:REF
 // To build on Linux debug or release:
-//    g++ -ggdb -Ofast -fno-builtin -D DEBUG -I . ntvao.cxx mos6502.cxx -o ntvao
-//    g++ -ggdb -Ofast -fno-builtin -D NDEBUG -I . ntvao.cxx mos6502.cxx -o ntvao
+//    g++ -ggdb -Ofast -D DEBUG -I . ntvao.cxx mos6502.cxx -o ntvao
+//    g++ -ggdb -Ofast -D NDEBUG -I . ntvao.cxx mos6502.cxx -o ntvao
 // To build on Windows debug or release using Mingw64 g++: (the code is >10% faster than Microsoft's compiler)
 //    g++ ntvao.cxx mos6502.cxx -I ../djl -D DEBUG -D _MSC_VER -D _GNU_WIN -Ofast -o ntvao.exe
 //    g++ ntvao.cxx mos6502.cxx -I ../djl -D NDEBUG -D _MSC_VER -D _GNU_WIN -Ofast -o ntvao.exe
