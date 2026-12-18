@@ -1,39 +1,75 @@
-# This is a basic workflow to help you get started with Actions
-
 name: CI
 
-# Controls when the action will run. 
 on:
-  # Triggers the workflow on push or pull request events but only for the main branch
   push:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
+  # Build ntvao and run its smoke test on each platform. ntvdm (for the Aztec C tools) and ntv8008 (the
+  # reference for the 8008 interpreter) are checked out and built beside it, where tests/smoke.py looks.
   build:
-    # The type of runner that the job will run on
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-2022 ]
+    runs-on: ${{ matrix.os }}
 
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+        with:
+          path: ntvao
 
-      # Runs a single command using the runners shell
-      - name: build the app
+      - uses: actions/checkout@v4
+        with:
+          repository: davidly/ntvdm
+          path: ntvdm
+
+      - uses: actions/checkout@v4
+        with:
+          repository: davidly/ntv8008
+          path: ntv8008
+
+      # cc65's ca65 and ld65 build the 8008 interpreter. There is no simple install on Windows, so the
+      # i8008 check is skipped there.
+      - name: install cc65 (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cc65
+
+      - name: install cc65 (MacOS)
+        if: runner.os == 'macOS'
+        run: brew install cc65
+
+      - name: build (Linux and MacOS)
+        if: runner.os != 'Windows'
+        run: |
+          ./ntvao/mr.sh
+          ./ntvdm/mr.sh
+          ./ntv8008/m.sh
+
+      - name: build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
-          .\mr.bat
+          pushd ntvao && call mr.bat && popd || exit /b 1
+          pushd ntvdm && call mr.bat && popd || exit /b 1
+          call ntv8008\m.bat || exit /b 1
+
+      - name: smoke test (Linux and MacOS)
+        if: runner.os != 'Windows'
+        run: ./ntvao/smoke.sh
+
+      - name: smoke test (Windows)
+        if: runner.os == 'Windows'
         shell: cmd
-        
+        run: ntvao\smoke.bat
+
       - name: archive the binary
+        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: application
-          path: ntvao.exe
+          path: ntvao/ntvao.exe
