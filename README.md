@@ -51,7 +51,11 @@ file descriptions:
     mos6502.cxx:      the 6502 emulator with a few additions to enable Apple 1 emulation
     m.bat:            builds ntvao.exe using a Visual Studio vcvars64.bat environment. mr.bat for release.
     mg.bat            builds using mingw64 g++. mgr.bat for release.
-    m.sh:             builds ntvao on Linux. mr.sh for release.
+    m.sh:             builds ntvao on Linux and MacOS. mr.sh for release.
+    smoke.sh:         quick smoke test (smoke.bat on Windows): runs tests/smoke.py, which checks the
+                      6502 functional test, the sample .hex apps, Apple 1 BASIC, the disassembler,
+                      Aztec C builds (with ntvdm beside this repo) and the 8008 interpreter (with cc65
+                      and ntv8008).
     mwatcom.bat:      builds ntvao on Windows targeting real-mode 8086 DOS using the Watcom compiler.
     6502_functional_test.hex: test suite for the 6502 from Klaus Dormann: https://github.com/Klaus2m5/6502_65C02_functional_tests
     run_fun_test.bat: invokes ntvao with the test suite for validation
