@@ -44,7 +44,8 @@ def main():
                 apple_args.append(f'-l:{keyboard}')
             actual = run([host, '-c', '-x', '-u', *apple_args, image], work)
             assert actual.endswith(b'\n'), actual
-            actual = actual[:-1]  # ntvao appends a newline at exit.
+            # ntvao appends a newline at exit, which Windows' text-mode stdout writes as \r\n.
+            actual = actual[:-2] if sys.platform == 'win32' and actual.endswith(b'\r\n') else actual[:-1]
             if expected is None:
                 expected = run([reference/'ntv8008', guest], work)
             assert actual == expected, (guest.name, actual, expected)

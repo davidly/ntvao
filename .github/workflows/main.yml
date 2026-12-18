@@ -32,8 +32,15 @@ jobs:
           repository: davidly/ntv8008
           path: ntv8008
 
-      # cc65's ca65 and ld65 build the 8008 interpreter. There is no simple install on Windows, so the
-      # i8008 check is skipped there.
+      # cc65's ca65 and ld65 build the 8008 interpreter for the i8008 check.
+      - name: install cc65 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          curl.exe -fsSL --retry 5 -o "$env:RUNNER_TEMP\cc65.zip" https://sourceforge.net/projects/cc65/files/cc65-snapshot-win64.zip/download
+          Expand-Archive "$env:RUNNER_TEMP\cc65.zip" "$env:RUNNER_TEMP\cc65"
+          "$env:RUNNER_TEMP\cc65\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
       - name: install cc65 (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y cc65
