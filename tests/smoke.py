@@ -66,8 +66,9 @@ def baseline(name, text, update):
         with open(path, 'w', encoding='latin-1', newline='\n') as f:
             f.write(text)
         return 'baseline written'
+    # A checkout with core.autocrlf, as on GitHub's Windows runners, gives the baselines \r\n.
     with open(path, encoding='latin-1', newline='') as f:
-        want = f.read()
+        want = f.read().replace('\r\n', '\n')
     if want != text:
         w, g = want.split('\n'), text.split('\n')
         for i, (a, b) in enumerate(zip(w + [''] * len(g), g + [''] * len(w))):
