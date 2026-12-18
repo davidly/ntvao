@@ -79,13 +79,18 @@ def baseline(name, text, update):
 
 
 def compiler():
-    return os.environ.get('CXX') or shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
+    cxx = os.environ.get('CXX') or shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
+    if not cxx and WINDOWS:
+        clang = Path(os.environ.get('ProgramFiles', r'C:\Program Files')) / 'LLVM/bin/clang++.exe'
+        if clang.is_file():
+            return str(clang)
+    return cxx
 
 
 def build_cxx(source_text, work, name, extra=()):
     cxx = compiler()
     (work / (name + '.cxx')).write_text(source_text)
-    exe = work / name
+    exe = work / (name + EXE)
     r = subprocess.run([cxx, '-std=c++17', '-O1', '-I', str(ROOT), *extra, str(work / (name + '.cxx')), '-o', str(exe)],
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if r.returncode != 0:
@@ -220,7 +225,7 @@ def check_aztec(update, work):
     if not compiler():
         return 'SKIP: no C++ compiler for a1hex'
     a1hex = work / ('a1hex' + EXE)
-    r = subprocess.run([compiler(), '-O1', str(ROOT / 'a1hex' / 'a1hex.cxx'), '-o', str(work / 'a1hex')],
+    r = subprocess.run([compiler(), '-O1', str(ROOT / 'a1hex' / 'a1hex.cxx'), '-o', str(a1hex)],
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if r.returncode != 0:
         raise Failure('a1hex did not compile:\n' + r.stdout.decode(errors='replace')[-1500:])
