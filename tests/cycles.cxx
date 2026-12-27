@@ -29,6 +29,24 @@ static void step(unsigned expected, uint16_t next)
 
 int main()
 {
+    // Both JSR operands overlap the return address on the stack.
+    cpu = {};
+    cpu.pc = 0x17b;
+    cpu.sp = 0x7d;
+    memory[0x17b] = 0x20;
+    memory[0x17c] = 0x55;
+    memory[0x17d] = 0x13;
+    step(6, 0x155);
+
+    cpu = {};
+    cpu.pc = 0x203;
+    cpu.sp = 0;
+    memory[0x203] = 0x20;
+    memory[0x204] = 0x40;
+    memory[0x205] = 2;
+    step(6, 0x240);
+    if (cpu.sp != 0xfe || memory[0x100] != 2 || memory[0x1ff] != 5) ++failures;
+
     for (int op = 0x10; op <= 0xf0; op += 0x20)
     {
         // Include crossings in both directions and an operand at the end of a page.

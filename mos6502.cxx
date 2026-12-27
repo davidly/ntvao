@@ -411,10 +411,12 @@ _branch:
             case 0x18: { fCarry = false; break; } // clc
             case 0x20: // jsr a16
             {
-                address = pc + 2;  // it's really +3, but this is how the 6502 works
+                /* JSR can overlap its own stack writes. Fetch the low byte first. */
+                val = get_byte( (uint16_t) ( pc + 1 ) );
+                address = pc + 2;
                 push( address >> 8 );
                 push( address & 0xff );
-                pc = get_word( pc + 1 );
+                pc = val | ( (uint16_t) get_byte( address ) << 8 );
                 continue;
             }
             case 0x24: { op_bit( memory[ memory[ pc + 1 ] ] ); break; } // bit a8   NZV
