@@ -7,7 +7,7 @@
 Checks (they run at the same time; results print in this order):
   functest  Klaus Dormann's 6502 functional test (both copies in the repo) must print S
   programs  the sample .hex programs in the repo root, output compared to baselines
-  basic     ttta1.bas, typed into Apple 1 BASIC, for one iteration
+  basic     Apple 1 BASIC running ttta1.bas (one iteration), sieve.bas and e.bas
   disasm    the 6502 disassembler against a golden listing, when a C++ compiler is available
   aztec     build lee.lib and the ttt, sieve and e samples with Aztec C (aztec/), running its MS-DOS
             tools in ntvdm, convert them with a1hex and run them; needs ntvdm beside this repository
@@ -136,23 +136,36 @@ def check_programs(update, work):
     return '%d programs' % len(PROGRAMS) + ('; ' + '; '.join(notes) if notes else '')
 
 
+def run_basic(name, program, work):
+    # CALL -225 jumps to FF1F, where -x exits ntvao after BASIC returns to the prompt.
+    keys = work / (name + '.txt')
+    keys.write_bytes((program.rstrip() + '\nCALL -225\n').replace('\n', '\r').encode('latin-1'))
+    rc, out = ntvao(['-x', '-a:0xe000', '-l:' + str(keys)], work)
+    text = stable(out)
+    if rc != 0 or '***' in text or '>RUN\n' not in text:
+        raise Failure('%s exited with %d:\n%s' % (name, rc, text[-800:]))
+    return text[text.index('>RUN\n'):]
+
+
 def check_basic(update, work):
-    # Start BASIC at E000 and type the program, RUN, then CALL -225, which jumps to the monitor's
-    # FF1F; -x makes that end ntvao. One iteration instead of ten keeps it to a second or two.
+    # Only reduce the longer tic-tac-toe benchmark. The other files include RUN.
     program = (ROOT / 'ttta1.bas').read_text(encoding='latin-1').replace('\r\n', '\n')
     if '\n40 for l = 1 to 10\n' not in program:
         raise Failure('ttta1.bas no longer has line "40 for l = 1 to 10"')
     program = program.replace('\n40 for l = 1 to 10\n', '\n40 for l = 1 to 1\n')
-    keys = work / 'ttta1.txt'
-    keys.write_bytes((program + 'RUN\nCALL -225\n').replace('\n', '\r').encode('latin-1'))
-    rc, out = ntvao(['-x', '-a:0xe000', '-l:' + str(keys)], work)
-    text = stable(out)
-    if rc != 0 or 'FINAL MOVE COUNT (6493 EXPECTED): 6493' not in text:
-        raise Failure('ttta1.bas exited with %d:\n%s' % (rc, text[-800:]))
-    # Only the run's output: the echoed program lines depend on nothing but the input.
-    result = text[text.index('>RUN'):]
+    result = run_basic('ttta1.bas', program + '\nRUN\n', work)
+    if 'FINAL MOVE COUNT (6493 EXPECTED): 6493' not in result:
+        raise Failure('unexpected ttta1.bas result:\n' + result[-800:])
     n = baseline('basic_ttta1', result, update)
-    return 'ttta1.bas, 1 iteration' + ('; ' + n if n else '')
+
+    for name in ('sieve', 'e'):
+        source = ROOT / (name + '.bas')
+        result = run_basic(source.name, source.read_text(encoding='ascii'), work)
+        # The BASIC and Aztec C programs compute the same results.
+        expected = (BASE / ('aztec_' + name + '.txt')).read_text(encoding='ascii').strip().upper()
+        if result != '>RUN\n' + expected + '\n\n>CALL -225\n':
+            raise Failure('%s expected %s, got:\n%s' % (source.name, expected, result[-800:]))
+    return 'ttta1.bas (1 iteration), sieve.bas, e.bas' + ('; ' + n if n else '')
 
 
 DISASM_HARNESS = r'''
