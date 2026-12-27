@@ -1,6 +1,29 @@
 // Compiled only into the temporary smoke-test frontend.
 #pragma once
 
+static bool checkKnobs() {
+    for (int k=0;k<4;++k) {
+        int x=178+k*136;
+        int &value=crt().knobs[k];
+        mouseClick(x,964,SDL_BUTTON_LEFT,KMOD_NONE);
+        if (value!=1) return false;
+        mouseClick(x,964,SDL_BUTTON_LEFT,KMOD_SHIFT);
+        if (value!=0) return false;
+        mouseClick(x,964,SDL_BUTTON_RIGHT,KMOD_NONE);
+        if (value!=-1) return false;
+        scrollKnob(x,964,.5f);
+        scrollKnob(x,964,.5f);
+        if (value!=0) return false;
+        scrollKnob(x,964,-10);
+        if (value!=-5) return false;
+        scrollKnob(x,964,10);
+        if (value!=5) return false;
+        scrollKnob(x,964,-5);
+    }
+    scrollKnob(890,962,1);
+    return !closed;
+}
+
 static bool passed=false;
 static bool smokePoll(SDL_Window *window, SDL_Event *out) {
     if (SDL_PollEvent(out)) return true;
@@ -29,6 +52,11 @@ static bool smokePoll(SDL_Window *window, SDL_Event *out) {
     bool full=SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN;
     if (stage==initial) {
         if (full || w<=0 || h<=0) return false;
+        if (!checkKnobs()) {
+            fprintf(stderr,"Knob controls failed\n");
+            out->type=SDL_QUIT;
+            return true;
+        }
         width=w;
         height=h;
     } else if (stage==fullscreen) {

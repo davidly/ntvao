@@ -27,6 +27,25 @@ static void present() {
     SDL_RenderPresent(renderer);
 }
 
+static void mouseClick(int x,int y,Uint8 button,SDL_Keymod mods) {
+    bool decrease=button==SDL_BUTTON_RIGHT || (button==SDL_BUTTON_LEFT && (mods&KMOD_SHIFT));
+    click(x,y,decrease?-1:1);
+}
+
+static void scrollKnob(int x,int y,float delta) {
+    // Accumulate small trackpad movements only over the same knob.
+    static int previous=-1;
+    static float remainder=0;
+    int k=knobAt(x,y);
+    if (k!=previous) remainder=0;
+    previous=k;
+    if (k<0) return;
+    remainder+=delta;
+    int steps=int(remainder);
+    remainder-=steps;
+    adjustKnob(k,steps);
+}
+
 #ifdef SANYO_SMOKE
 #include "smoke.hxx"
 #endif
@@ -40,7 +59,17 @@ static void poll() {
         if (e.type==SDL_QUIT) { closed=true; return; }
         if (e.type==SDL_WINDOWEVENT) dirty=true;
         if (e.type==SDL_MOUSEBUTTONDOWN)
-            click(e.button.x,e.button.y,e.button.button==SDL_BUTTON_RIGHT?-1:1);
+            mouseClick(e.button.x,e.button.y,e.button.button,SDL_GetModState());
+        if (e.type==SDL_MOUSEWHEEL) {
+            // Unlike button events, mouse state is in window coordinates.
+            int x,y;
+            float lx,ly;
+            SDL_GetMouseState(&x,&y);
+            SDL_RenderWindowToLogical(renderer,x,y,&lx,&ly);
+            float delta=e.wheel.preciseY;
+            if (e.wheel.direction==SDL_MOUSEWHEEL_FLIPPED) delta=-delta;
+            scrollKnob(int(lx),int(ly),delta);
+        }
         if (e.type==SDL_TEXTINPUT)
             for (const char *s=e.text.text;*s;++s)
                 if (*s>=32 && *s<127) keys.push_back(*s);

@@ -17,15 +17,23 @@ static std::deque<char> keys;
 static bool dirty=true, closed=false;
 static const uint32_t *pixels=nullptr;
 
-static void click(int x,int y,int step) {
-    if (x>=826 && x<=954 && y>=941 && y<=983) closed=true;
+static int knobAt(int x,int y) {
     for (int k=0;k<4;++k) {
         int dx=x-178-k*136,dy=y-964;
-        if (dx*dx+dy*dy<=45*45) {
-            crt().knobs[k]=std::clamp(crt().knobs[k]+step,-5,5);
-            dirty=true;
-        }
+        if (dx*dx+dy*dy<=45*45) return k;
     }
+    return -1;
+}
+
+static void adjustKnob(int k,int step) {
+    if (k<0 || !step) return;
+    crt().knobs[k]=std::clamp(crt().knobs[k]+step,-5,5);
+    dirty=true;
+}
+
+static void click(int x,int y,int step) {
+    if (x>=826 && x<=954 && y>=941 && y<=983) closed=true;
+    adjustKnob(knobAt(x,y),step);
 }
 
 #ifdef _WIN32

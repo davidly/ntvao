@@ -27,7 +27,7 @@ On Windows, `sanyo\m.bat` locates MSVC and calls the root release build script. 
 At the backslash prompt, type `FF00.FF7F` and press Return to examine the monitor ROM as shown above. Type `E000R` to enter BASIC. To start a sample directly, run `./sanyo/sanyo hello.hex` or `ntvao.exe -sanyo hello.hex`. The usual ntvao command-line options apply. Omit `-c` and `-x` to stay in the monitor after the program returns.
 
 * F11 toggles fullscreen. The cabinet keeps its proportions as you resize the window.
-* Left-click a knob to increase its setting and right-click to decrease it. H-HOLD and V-HOLD shift the picture horizontally and vertically. BRIGHT changes black level and CONTRAST changes signal gain.
+* Left-click a knob to increase its setting and right-click to decrease it. On macOS and Linux, you can also Shift-click to decrease or scroll over a knob to adjust it in either direction. H-HOLD and V-HOLD shift the picture horizontally and vertically. BRIGHT changes black level and CONTRAST changes signal gain.
 * Ctrl+R resets the Apple-1. Ctrl+L reads a file as keyboard input. Ctrl+Q exits at the next keyboard poll.
 * Click POWER or close the window to quit, even if the program never reads the keyboard.
 
