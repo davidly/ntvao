@@ -19,7 +19,7 @@ Run either example from the repository root. Each file ends with `RUN` and leave
 
 On Windows use `ntvao.exe` in place of `./ntvao`. For the Sanyo display use `./sanyo/sanyo` or `ntvao.exe -sanyo` with the same arguments.
 
-* `sieve.bas` runs the BYTE sieve ten times, counting 1,899 odd primes from 3 through 16,383. Blocks of 512 candidates fit BASIC's default memory.
+* `sieve.bas` runs the BYTE sieve ten times, counting 1,899 odd primes from 3 through 16,383. It packs 15 flags per 16-bit integer, using 1,124 bytes for the flags and bit masks within BASIC's default memory.
 * `e.bas` computes the first 192 digits of e using integer arithmetic. Like the Aztec C sample, it prints the digits without a decimal point.
 
 Linux and MacOS vs. Windows:
