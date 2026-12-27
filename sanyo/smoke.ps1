@@ -26,7 +26,31 @@ $dir = [IO.Directory]::CreateDirectory([IO.Path]::Combine([IO.Path]::GetTempPath
 try {
     # Poll KBDCR, read KBD and jump to FF1F only for an uppercase K.
     Set-Content -Encoding ascii -Path (Join-Path $dir.FullName 'test.hex') -Value '1000: AD 11 D0 10 FB AD 10 D0 C9 CB D0 F4 4C 1F FF'
-    $p = Start-Process -PassThru -WorkingDirectory $dir.FullName -FilePath (Join-Path $PSScriptRoot 'sanyo.exe') -ArgumentList '-x test.hex'
+    $exe = Join-Path (Split-Path $PSScriptRoot) 'ntvao.exe'
+    $result = & $exe -c (Join-Path (Split-Path $PSScriptRoot) 'hello.hex')
+    if ($LASTEXITCODE -ne 0 -or "$result" -notmatch 'HELLO DAVID LEE') { throw 'Console output failed' }
+    # Use the same binary and guest with redirected console input first.
+    $console = [Diagnostics.Process]::new()
+    $console.StartInfo.FileName = $exe
+    $console.StartInfo.WorkingDirectory = $dir.FullName
+    $console.StartInfo.Arguments = '-c test.hex'
+    $console.StartInfo.UseShellExecute = $false
+    $console.StartInfo.RedirectStandardInput = $true
+    $console.StartInfo.RedirectStandardOutput = $true
+    try {
+        [void]$console.Start()
+        $console.StandardInput.Write('k')
+        $console.StandardInput.Flush()
+        if (!$console.WaitForExit(2000)) {
+            $console.Kill()
+            throw 'Console keyboard input timed out'
+        }
+        if ($console.ExitCode -ne 0) { throw "Console guest exited with $($console.ExitCode)" }
+    } finally {
+        $console.Dispose()
+    }
+
+    $p = Start-Process -PassThru -WorkingDirectory $dir.FullName -FilePath $exe -ArgumentList '-sanyo -x test.hex'
     for ($i=0; $i -lt 100 -and !$p.HasExited; $i++) {
         Start-Sleep -Milliseconds 50
         $window = Get-CrtWindow

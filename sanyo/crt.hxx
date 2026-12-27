@@ -68,7 +68,7 @@ private:
     }
 
     // Molded surround, brushed metal controls and illuminated rocker.
-    static uint32_t cabinet(int x,int y,float grain) {
+    static uint32_t cabinet(float x,float y,float grain) {
         float edge=-box(x-550,y-550,550,550,29);
         if (edge<0) return 0x141414;
         if (edge<19) {
@@ -114,8 +114,8 @@ private:
         float grain=((noise*2246822519u>>24)-127.f)/128;
         float d=box(std::abs(x-550)+14*v*v,std::abs(y-465)+22*u*u,445,340,68);
         if (d>=0) {
-            float outer=box(x-550,y-465,485,380,17);
-            if (outer>=0) return {-1,0,0,0,cabinet(x,y,grain)};
+            float outer=box(x-550.f,y-465.f,485,380,17);
+            if (outer>=0) return {-1,0,0,0,cabinet(float(x),float(y),grain)};
             float n=std::clamp((std::abs(y-465)-std::abs(x-550)+65)*.03f,-1.f,1.f);
             float shade=(d<7?12:41+std::max(n,0.f)*v*25+std::min(n,0.f)*u*9)
                         +grain*3+std::min(12.f,-outer)*.6f;
@@ -170,7 +170,7 @@ public:
             if (c>='a' && c<='z') c=char(c-'a'+'A');
             for (int y=0;y<7;++y)
                 for (int x=0;x<5;++x)
-                    dots[(pad+i/40*8+y)*w+pad+i%40*7+x+1]=(glyph[(c-32)&63][x]>>y)&1;
+                    dots[(pad+i/40*8+y)*w+pad+i%40*7+x+1]=float((glyph[(c-32)&63][x]>>y)&1);
         }
         blur(dots,1);
         blur(halo,2);

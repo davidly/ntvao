@@ -7,7 +7,11 @@
 #include <thread>
 
 namespace sanyo {
-static CRT crt;
+// Build the lookup tables only when a monitor window is actually used.
+static CRT& crt() {
+    static CRT instance;
+    return instance;
+}
 static Screen screen;
 static std::deque<char> keys;
 static bool dirty=true, closed=false;
@@ -18,7 +22,7 @@ static void click(int x,int y,int step) {
     for (int k=0;k<4;++k) {
         int dx=x-178-k*136,dy=y-964;
         if (dx*dx+dy*dy<=45*45) {
-            crt.knobs[k]=std::clamp(crt.knobs[k]+step,-5,5);
+            crt().knobs[k]=std::clamp(crt().knobs[k]+step,-5,5);
             dirty=true;
         }
     }
@@ -42,7 +46,7 @@ static bool update(bool force=false) {
     if (closed) return false;
     bool blink=(duration_cast<milliseconds>(now.time_since_epoch()).count()/400)%2;
     if (dirty || last!=blink || force) {
-        pixels=crt.render(screen,blink);
+        pixels=crt().render(screen,blink);
         present();
         dirty=false;
         last=blink;
@@ -86,6 +90,5 @@ struct Console {
         write("\n");
         return nullptr;
     }
-    void RestoreConsole(bool=true) {}
 };
 }

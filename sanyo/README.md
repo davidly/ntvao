@@ -17,14 +17,14 @@ On Windows, install Visual Studio C++ and the Windows SDK. From the ntvao root, 
 
 ```bat
 sanyo\m.bat
-sanyo\sanyo.exe
+ntvao.exe -sanyo
 ```
 
-The Windows build uses native GDI. Neither build needs another emulator binary, a font download or a sibling repository.
+On Windows, `sanyo\m.bat` locates MSVC and calls the root release build script. The standard debug and release builds both produce one `ntvao.exe` with console and native GDI support. Omit `-sanyo` for the console. Neither build needs another emulator binary, a font download or a sibling repository.
 
 ## Try it
 
-At the backslash prompt, type `FF00.FF7F` and press Return to examine the monitor ROM as shown above. Type `E000R` to enter BASIC. To start a sample directly, run `./sanyo/sanyo hello.hex` or `sanyo\sanyo.exe hello.hex`. The usual ntvao command-line options apply. Omit `-c` and `-x` to stay in the monitor after the program returns.
+At the backslash prompt, type `FF00.FF7F` and press Return to examine the monitor ROM as shown above. Type `E000R` to enter BASIC. To start a sample directly, run `./sanyo/sanyo hello.hex` or `ntvao.exe -sanyo hello.hex`. The usual ntvao command-line options apply. Omit `-c` and `-x` to stay in the monitor after the program returns.
 
 * F11 toggles fullscreen. The cabinet keeps its proportions as you resize the window.
 * Left-click a knob to increase its setting and right-click to decrease it. H-HOLD and V-HOLD shift the picture horizontally and vertically. BRIGHT changes black level and CONTRAST changes signal gain.
@@ -37,4 +37,4 @@ The renderer adapts the [Kaypro rasterizer](https://github.com/davidly/ntvcm/tre
 
 On macOS or Linux, run `./sanyo/smoke.sh`. It builds a temporary executable, toggles F11 twice through SDL, checks the restored dimensions, types `ff00.ff03` and checks the Woz Monitor response. No keyboard automation permissions or xdotool are needed. For headless Linux use `SDL_VIDEODRIVER=dummy ./sanyo/smoke.sh` or `xvfb-run -a ./sanyo/smoke.sh`.
 
-On Windows, build first, close other Sanyo windows and run `pwsh -File sanyo\smoke.ps1`. The test checks fullscreen, restoration and keyboard input with a small 6502 program.
+On Windows, build first, close other Sanyo windows and run `pwsh -File sanyo\smoke.ps1`. The test runs the same `ntvao.exe` in console and windowed modes. It checks console output, keyboard input in both modes, fullscreen and window restoration.

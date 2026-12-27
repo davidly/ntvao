@@ -2,14 +2,14 @@
 // Written by David Lee
 //
 // To build on Windows debug or release:
-//    cl /nologo ntvao.cxx mos6502.cxx /MT /Ot /Ox /Ob2 /Oi /Qpar /O2 /EHac /Zi /DDEBUG /D_AMD64_ /link ntdll.lib user32.lib /OPT:REF
-//    cl /nologo ntvao.cxx mos6502.cxx /MT /Ot /Ox /Ob2 /Oi /Qpar /O2 /EHac /Zi /DNDEBUG /D_AMD64_ /link ntdll.lib user32.lib /OPT:REF
+//    cl /std:c++17 /I. /nologo ntvao.cxx mos6502.cxx /MT /Ot /Ox /Ob2 /Oi /Qpar /O2 /EHac /Zi /DDEBUG /D_AMD64_ /link ntdll.lib user32.lib gdi32.lib /OPT:REF
+//    cl /std:c++17 /I. /nologo ntvao.cxx mos6502.cxx /MT /Ot /Ox /Ob2 /Oi /Qpar /O2 /EHac /Zi /DNDEBUG /D_AMD64_ /link ntdll.lib user32.lib gdi32.lib /OPT:REF
 // To build on Linux debug or release:
 //    g++ -ggdb -Ofast -D DEBUG -I . ntvao.cxx mos6502.cxx -o ntvao
 //    g++ -ggdb -Ofast -D NDEBUG -I . ntvao.cxx mos6502.cxx -o ntvao
 // To build on Windows debug or release using Mingw64 g++: (the code is >10% faster than Microsoft's compiler)
-//    g++ ntvao.cxx mos6502.cxx -I ../djl -D DEBUG -D _MSC_VER -D _GNU_WIN -Ofast -o ntvao.exe
-//    g++ ntvao.cxx mos6502.cxx -I ../djl -D NDEBUG -D _MSC_VER -D _GNU_WIN -Ofast -o ntvao.exe
+//    g++ -std=c++17 ntvao.cxx mos6502.cxx -I . -D DEBUG -D _MSC_VER -D _GNU_WIN -Ofast -lgdi32 -o ntvao.exe
+//    g++ -std=c++17 ntvao.cxx mos6502.cxx -I . -D NDEBUG -D _MSC_VER -D _GNU_WIN -Ofast -lgdi32 -o ntvao.exe
 // To build on Windows targeting DOS, use the Watcom compiler. It'll run pretty slowly.
 //    wcl -ml -obmir -s -0 -xs -j -oe=128 -ol+ -ot ntvao.cxx mos6502.cxx -bcl=DOS /I. /DWATCOMDOS /DNDEBUG
 //
@@ -31,6 +31,9 @@
 #include <cstring>
 #include <ctype.h>
 
+#if defined( _WIN32 ) && !defined( NOMINMAX )
+#define NOMINMAX
+#endif
 #include <djl_os.hxx>
 #include <djltrace.hxx>
 #include <djl_con.hxx>
@@ -47,23 +50,83 @@ static bool g_fStartAddressSpecified = false;
 static bool g_exitOnMonitor = false;
 static bool g_useHooks = false;
 static bool g_use40x24 = true;
-#ifdef NTVAO_SANYO
-#ifndef _WIN32
+
+static void configure_terminal( ConsoleConfiguration & terminal )
+{
+    if ( g_use40x24 )
+        terminal.EstablishConsoleOutput( 40, 24 );
+
+    ConsoleConfiguration::ConvertRedirectedLFToCR( true );
+    terminal.MakeKeyboardInputRaw();
+}
+
+#if defined( _WIN32 ) || defined( NTVAO_SDL )
+#include <optional>
+#ifdef NTVAO_SDL
 #include <SDL.h>
+static bool g_useSanyo = true;
+#else
+static bool g_useSanyo = false;
 #endif
 #include "sanyo/display.hxx"
-typedef sanyo::Console AppleConsole;
+
+// Construct the terminal only in console mode. Its constructor changes stdin.
+struct AppleConsole
+{
+    std::optional<ConsoleConfiguration> terminal;
+    sanyo::Console display;
+
+    bool start()
+    {
+        if ( !g_useSanyo )
+        {
+            configure_terminal( terminal.emplace() );
+            return true;
+        }
+        if ( sanyo::openWindow() )
+            return true;
+#ifdef _WIN32
+        fprintf( stderr, "Unable to open Sanyo display (error %lu)\n", GetLastError() );
+#else
+        fprintf( stderr, "Unable to open Sanyo display: %s\n", SDL_GetError() );
+#endif
+        return false;
+    }
+
+    bool update( bool force = false ) { return !g_useSanyo || sanyo::update( force ); }
+    int portable_kbhit() { return terminal ? terminal->portable_kbhit() : display.portable_kbhit(); }
+    int portable_getch() { return terminal ? terminal->portable_getch() : display.portable_getch(); }
+    char * portable_gets_s( char * buf, size_t size )
+    {
+        return terminal ? terminal->portable_gets_s( buf, size ) : display.portable_gets_s( buf, size );
+    }
+    void RestoreConsole( bool clear = true )
+    {
+        if ( terminal )
+            terminal->RestoreConsole( clear );
+    }
+};
+
 static void apple_print( const char * format, ... )
 {
     char text[ 80 ];
     va_list args;
     va_start( args, format );
-    vsnprintf( text, sizeof( text ), format, args );
+    if ( g_useSanyo )
+    {
+        vsnprintf( text, sizeof( text ), format, args );
+        sanyo::write( text );
+    }
+    else
+        vprintf( format, args );
     va_end( args );
-    sanyo::write( text );
 }
 #else
-typedef ConsoleConfiguration AppleConsole;
+struct AppleConsole : ConsoleConfiguration
+{
+    bool start() { configure_terminal( *this ); return true; }
+    bool update( bool = false ) { return true; }
+};
 #define apple_print printf
 #endif
 
@@ -86,6 +149,7 @@ static void usage( char const * perr = 0 )
     printf( "   -a      address at which the run is started, e.g. /a:0x1000\n" );
     printf( "           this overrides the default, which is 0xff00 or the first address in the input file.\n" );
 #ifdef _WIN32
+    printf( "   -sanyo  open the Sanyo VM-4092 display instead of the console.\n" );
     printf( "   -c      don't set the console to 40x24. implies -x.\n" );
 #else
     printf( "   -c      synonym for -x.\n" );
@@ -351,11 +415,9 @@ uint8_t mos6502_apple1_load( uint16_t address )
         else
         {
             sleep_ms( 1 ); // prevent a tight busy loop
-#ifdef NTVAO_SANYO
-            // Yield this CPU batch after one idle poll. Otherwise WozMon can
-            // sleep ~140 times before the window processes keys and repaints.
+            // Return to the host after one idle poll. WozMon can otherwise
+            // sleep about 140 times in one batch before we process events.
             cpu.end_emulation();
-#endif
             return 0; // high bit off, no key available
         }
     }
@@ -783,10 +845,9 @@ uint64_t invoke_command( char const * pcFile, uint64_t clockrate )
 
     do
     {
-#ifdef NTVAO_SANYO
-        if ( !sanyo::update() )
+        if ( !g_pConsoleConfiguration->update() )
             break;
-#endif
+
         uint64_t cycles_this_run = cpu.emulate( 1000 );
         cycles_executed += cycles_this_run;
         cycles_since_last_kbd_peek += cycles_this_run;
@@ -880,6 +941,10 @@ int main( int argc, char * argv[] )
                     else
                         usage( "colon required after a argument" );
                 }
+#ifdef _WIN32
+                else if ( 0 == _stricmp( parg + 1, "sanyo" ) )
+                    g_useSanyo = true;
+#endif
                 else if ( 's' == lower )
                 {
                     if ( ':' == parg[2] )
@@ -956,23 +1021,8 @@ int main( int argc, char * argv[] )
 
         AppleConsole consoleConfig;
         g_pConsoleConfiguration = &consoleConfig;
-#ifdef NTVAO_SANYO
-        if ( !sanyo::openWindow() )
-        {
-#ifdef _WIN32
-            fprintf( stderr, "Unable to open Sanyo display (error %lu)\n", GetLastError() );
-#else
-            fprintf( stderr, "Unable to open Sanyo display: %s\n", SDL_GetError() );
-#endif
+        if ( !consoleConfig.start() )
             return 1;
-        }
-#else
-        if ( g_use40x24 )
-            consoleConfig.EstablishConsoleOutput( 40, 24 );
-
-        ConsoleConfiguration::ConvertRedirectedLFToCR( true );
-        consoleConfig.MakeKeyboardInputRaw();
-#endif
 
 #ifdef WATCOMDOS
         uint32_t tStart = DosTimeInMS();
@@ -984,11 +1034,9 @@ int main( int argc, char * argv[] )
 
         uint64_t total_cycles = invoke_command( ( 0 != acHex[ 0 ] ) ? acHex : 0, clockrate );
 
-#ifdef NTVAO_SANYO
-        sanyo::update( true );
+        consoleConfig.update( true );
 #ifdef SANYO_SMOKE
         if ( !sanyo::passed ) return 1;
-#endif
 #endif
         consoleConfig.RestoreConsole();
 

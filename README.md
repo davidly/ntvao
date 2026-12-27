@@ -3,7 +3,7 @@ NT Virtual Apple One. Apple 1 emulator for Windows, MacOS, Linux, and real-mode 
 
 This app (like many others!) emulates an Apple 1. To invoke it in that mode, run ntvao with no arguments.
 
-For a windowed 40 × 24 Apple-1 display on Windows, macOS or Linux, see the [Sanyo VM-4092 frontend](sanyo/README.md).
+On Windows, run `ntvao.exe` for the console or `ntvao.exe -sanyo` for a 40 × 24 window. For Windows, macOS and Linux instructions, see the [Sanyo VM-4092 frontend](sanyo/README.md).
 
 The [Intel 8008 interpreter](i8008/README.md) runs 8008 programs on a
 32 KiB Apple-1 or under ntvao.
@@ -17,7 +17,7 @@ Run either example from the repository root. Each file ends with `RUN` and leave
 ./ntvao -a:0xe000 -l:e.bas
 ```
 
-On Windows use `ntvao.exe` in place of `./ntvao`. For the Sanyo display use `./sanyo/sanyo` or `sanyo\sanyo.exe` with the same arguments.
+On Windows use `ntvao.exe` in place of `./ntvao`. For the Sanyo display use `./sanyo/sanyo` or `ntvao.exe -sanyo` with the same arguments.
 
 * `sieve.bas` runs the BYTE sieve ten times, counting 1,899 odd primes from 3 through 16,383. Blocks of 512 candidates fit BASIC's default memory.
 * `e.bas` computes the first 192 digits of e using integer arithmetic. Like the Aztec C sample, it prints the digits without a decimal point.
