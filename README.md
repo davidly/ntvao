@@ -3,12 +3,14 @@ NT Virtual Apple One. Apple 1 emulator for Windows, MacOS, Linux, and real-mode 
 
 This app (like many others!) emulates an Apple 1. To invoke it in that mode, run ntvao with no arguments.
 
+For a windowed 40 × 24 Apple-1 display on Windows, macOS or Linux, see the [Sanyo VM-4092 frontend](sanyo/README.md).
+
 The [Intel 8008 interpreter](i8008/README.md) runs 8008 programs on a
 32 KiB Apple-1 or under ntvao.
 
 Linux and MacOS vs. Windows:
 
-    * 40x24 mode only works on Windows; on Linux and MacOS the whole terminal window is used. 
+    * Console 40x24 mode only works on Windows; on Linux and MacOS the whole terminal window is used.
     * The emulator runs about 20% faster on Linux and MacOS because the Gnu C++ compiler generates more
       efficient code than the Microsoft compiler. (But you can build with the Gnu compiler on Windows to
       get the performance there too.)

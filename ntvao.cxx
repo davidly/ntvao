@@ -47,7 +47,27 @@ static bool g_fStartAddressSpecified = false;
 static bool g_exitOnMonitor = false;
 static bool g_useHooks = false;
 static bool g_use40x24 = true;
-static ConsoleConfiguration * g_pConsoleConfiguration = 0;
+#ifdef NTVAO_SANYO
+#ifndef _WIN32
+#include <SDL.h>
+#endif
+#include "sanyo/display.hxx"
+typedef sanyo::Console AppleConsole;
+static void apple_print( const char * format, ... )
+{
+    char text[ 80 ];
+    va_list args;
+    va_start( args, format );
+    vsnprintf( text, sizeof( text ), format, args );
+    va_end( args );
+    sanyo::write( text );
+}
+#else
+typedef ConsoleConfiguration AppleConsole;
+#define apple_print printf
+#endif
+
+static AppleConsole * g_pConsoleConfiguration = 0;
 static FILE * g_loadFile = 0;
 static char kbd_char = 0;
 static bool kbd_available = false;
@@ -167,7 +187,7 @@ uint8_t mos6502_invoke_hook( void )
         // On the Apple 1 this emits a CR then returns to the monitor
         // Here the app is just terminated
 
-        printf( "\n" );
+        apple_print( "\n" );
         fflush( stdout );
 
         g_executionEnded = true;
@@ -176,13 +196,13 @@ uint8_t mos6502_invoke_hook( void )
     else if ( 0xffdc == address ) // apple 1
     {
         tracer.Trace( "ffdc hook invoked; writing hex byte %02X\n", cpu.a );
-        printf( "%02X", cpu.a );
+        apple_print( "%02X", cpu.a );
         fflush( stdout );
     }
     else if ( 0xffe5 == address ) // apple 1
     {
         tracer.Trace( "ffe5 hook invoked; writing hex nibble %X\n", 0xf & cpu.a );
-        printf( "%X", 0xf & cpu.a );
+        apple_print( "%X", 0xf & cpu.a );
         fflush( stdout );
     }
     else if ( 0xffef == address ) // apple 1
@@ -194,7 +214,7 @@ uint8_t mos6502_invoke_hook( void )
         {
             if ( g_forceUppercase )
                 c = (char) toupper( c );
-            printf( "%c", c );
+            apple_print( "%c", c );
             fflush( stdout );
         }
     }
@@ -220,7 +240,7 @@ void mos6502_hard_exit( const char * perror, uint8_t val )
 void load_input_file()
 {
     char acfilename[ MAX_PATH ];
-    printf( "filename to read: " );
+    apple_print( "filename to read: " );
     fflush( stdout );
     char * result = g_pConsoleConfiguration->portable_gets_s( acfilename, _countof( acfilename ) );
     if ( result )
@@ -228,7 +248,7 @@ void load_input_file()
         g_loadFile = fopen( result, "r" );
         if ( !g_loadFile )
         {
-            printf( "failed to open the file\n" );
+            apple_print( "failed to open the file\n" );
             fflush( stdout );
         }
     }
@@ -378,7 +398,7 @@ void mos6502_apple1_store( uint16_t address )
                 ch = 0x0a;
 
             tracer.Trace( "d012 store invoked; outputting character %02x == '%c'\n", ch, printable( ch ) );
-            printf( "%c", ch );
+            apple_print( "%c", ch );
             fflush( stdout );
         }
         memory[ 0xd012 ] = ch;  // Indicate that the character has been consumed
@@ -758,6 +778,10 @@ uint64_t invoke_command( char const * pcFile, uint64_t clockrate )
 
     do
     {
+#ifdef NTVAO_SANYO
+        if ( !sanyo::update() )
+            break;
+#endif
         uint64_t cycles_this_run = cpu.emulate( 1000 );
         cycles_executed += cycles_this_run;
         cycles_since_last_kbd_peek += cycles_this_run;
@@ -925,13 +949,25 @@ int main( int argc, char * argv[] )
         memset( &cpu, 0, sizeof( cpu ) );
         fill_random( memory, sizeof( memory ) ); // real hardware has random values
 
-        ConsoleConfiguration consoleConfig;
+        AppleConsole consoleConfig;
         g_pConsoleConfiguration = &consoleConfig;
+#ifdef NTVAO_SANYO
+        if ( !sanyo::openWindow() )
+        {
+#ifdef _WIN32
+            fprintf( stderr, "Unable to open Sanyo display (error %lu)\n", GetLastError() );
+#else
+            fprintf( stderr, "Unable to open Sanyo display: %s\n", SDL_GetError() );
+#endif
+            return 1;
+        }
+#else
         if ( g_use40x24 )
             consoleConfig.EstablishConsoleOutput( 40, 24 );
 
         ConsoleConfiguration::ConvertRedirectedLFToCR( true );
         consoleConfig.MakeKeyboardInputRaw();
+#endif
 
 #ifdef WATCOMDOS
         uint32_t tStart = DosTimeInMS();
@@ -943,6 +979,12 @@ int main( int argc, char * argv[] )
 
         uint64_t total_cycles = invoke_command( ( 0 != acHex[ 0 ] ) ? acHex : 0, clockrate );
 
+#ifdef NTVAO_SANYO
+        sanyo::update( true );
+#ifdef SANYO_SMOKE
+        if ( !sanyo::passed ) return 1;
+#endif
+#endif
         consoleConfig.RestoreConsole();
 
         printf( "\n" );
@@ -971,7 +1013,7 @@ int main( int argc, char * argv[] )
                 uint16_t minutes = (uint16_t) ( ( total_ms % ( (uint32_t) 1000 * 60 * 60 ) ) / 1000 / 60 );
                 uint16_t seconds = (uint16_t) ( ( total_ms % ( (uint32_t) 1000 * 60 ) ) / 1000 );
                 uint64_t milliseconds = ( ( total_ms % 1000 ) );
-                printf( "%u days, %u hours, %u minutes, %u seconds, %llu milliseconds\n", days, hours, minutes, seconds, milliseconds );
+                printf( "%u days, %u hours, %u minutes, %u seconds, %llu milliseconds\n", days, hours, minutes, seconds, (unsigned long long) milliseconds );
             }
             else
                 printf( "      %20s Hz\n", CDJLTrace::RenderNumberWithCommas( clockrate, ac ) );
