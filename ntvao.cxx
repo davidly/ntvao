@@ -351,6 +351,11 @@ uint8_t mos6502_apple1_load( uint16_t address )
         else
         {
             sleep_ms( 1 ); // prevent a tight busy loop
+#ifdef NTVAO_SANYO
+            // Yield this CPU batch after one idle poll. Otherwise WozMon can
+            // sleep ~140 times before the window processes keys and repaints.
+            cpu.end_emulation();
+#endif
             return 0; // high bit off, no key available
         }
     }

@@ -57,7 +57,9 @@ try {
         throw "Expected restored window bounds $before, got $after"
     }
     if (![SanyoTest]::PostMessage($window,0x102,107,1)) { throw 'Sending K failed' }
-    if (!$p.WaitForExit(5000) -or $p.ExitCode -ne 0 -or (Get-CrtWindow) -ne [IntPtr]::Zero) {
+    # The guest is already polling. A multi-second wait masks input starvation.
+    if (!$p.WaitForExit(750)) { throw 'Apple-1 did not respond to K within 750 ms' }
+    if ($p.ExitCode -ne 0 -or (Get-CrtWindow) -ne [IntPtr]::Zero) {
         throw "Expected window closure and exit code 0, got $($p.ExitCode)"
     }
     'Sanyo smoke test passed.'
