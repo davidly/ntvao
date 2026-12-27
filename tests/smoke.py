@@ -6,8 +6,10 @@
 
 Checks (they run at the same time; results print in this order):
   functest  Klaus Dormann's 6502 functional test (both copies in the repo) must print S
+  decimal   NMOS 6502 decimal ADC and SBC results and status flags
   programs  the sample .hex programs in the repo root, output compared to baselines
   basic     Apple 1 BASIC running ttta1.bas (one iteration), sieve.bas and e.bas
+  cycles    branch and indexed instruction timing with a C++ compiler
   disasm    the 6502 disassembler against a golden listing, when a C++ compiler is available
   aztec     build lee.lib and the ttt, sieve and e samples with Aztec C (aztec/), running its MS-DOS
             tools in ntvdm, convert them with a1hex and run them; needs ntvdm beside this repository
@@ -115,6 +117,41 @@ def check_functest(update, work):
     return '%d copies passed' % len(FUNCTEST)
 
 
+def check_decimal(update, work):
+    # A, operand, carry in, expected A, expected NV--D-ZC. Include non-BCD digits.
+    adc = [(0x00, 0x00, 0, 0x00, 0x0a),
+           (0x09, 0x00, 1, 0x10, 0x08),
+           (0x79, 0x00, 1, 0x80, 0xc8),
+           (0x99, 0x01, 0, 0x00, 0x89),
+           (0xff, 0xff, 1, 0x55, 0x89)]
+    sbc = [(0x42, 0x42, 1, 0x00, 0x0b),
+           (0x10, 0x00, 0, 0x09, 0x09),
+           (0x00, 0x01, 1, 0x99, 0x88),
+           (0x80, 0x01, 1, 0x79, 0x49),
+           (0x00, 0x0f, 1, 0x9b, 0x88)]
+    for name, opcode, cases in [('ADC', 0x69, adc), ('SBC', 0xe9, sbc)]:
+        code = bytearray()
+        for a, rhs, carry, result, flags in cases:
+            # SED, CLV, SEC/CLC, LDA, ADC/SBC, PHP. Save P before printing A
+            # and the masked status via the Apple 1 monitor's PRBYTE routine.
+            code.extend([0xf8, 0xb8, 0x38 if carry else 0x18, 0xa9, a, opcode, rhs, 0x08,
+                         0xd8, 0x20, 0xdc, 0xff, 0x68, 0x29, 0xcb, 0x20, 0xdc, 0xff])
+        code.extend([0x4c, 0x1f, 0xff])  # Return to the monitor
+        program = work / (name + '.hex')
+        program.write_text(''.join('%04X: %s\n' % (0x1000+i, code[i:i+8].hex(' '))
+                                   for i in range(0, len(code), 8)))
+        rc, out = ntvao([program], work)
+        out = out.strip()
+        if rc or len(out) != 4 * len(cases):
+            raise Failure('%s exited with %d, output %r' % (name, rc, out))
+        for i, (a, rhs, carry, result, flags) in enumerate(cases):
+            got = out[4*i:4*i+4]
+            if got != '%02X%02X' % (result, flags):
+                raise Failure('%s A=%02X operand=%02X C=%d expected A/P=%02X/%02X, got %s/%s' %
+                              (name, a, rhs, carry, result, flags, got[:2], got[2:]))
+    return 'ADC and SBC results and flags passed'
+
+
 # (hex file in the repo root, start address or None for the file's first address)
 PROGRAMS = [('hello.hex', None), ('ttt1.hex', None), ('ttt1k.hex', None), ('tttcc65.hex', None),
             ('tttaztec.hex', '0x1030')]
@@ -190,6 +227,16 @@ int main()
     return 0;
 }
 '''
+
+
+def check_cycles(update, work):
+    if not compiler():
+        return 'SKIP: no C++ compiler'
+    exe = build_cxx((TESTS / 'cycles.cxx').read_text(), work, 'cycles', [str(ROOT / 'mos6502.cxx')])
+    rc, out = run([exe], work)
+    if rc:
+        raise Failure(out[:500])
+    return out.strip()
 
 
 def check_disasm(update, work):
@@ -307,8 +354,8 @@ def check_i8008(update, work):
     return '%d programs match ntv8008 (%s)' % (len(matched), ', '.join(matched))
 
 
-CHECKS = [('functest', check_functest), ('programs', check_programs), ('basic', check_basic),
-          ('disasm', check_disasm), ('aztec', check_aztec), ('i8008', check_i8008)]
+CHECKS = [('functest', check_functest), ('decimal', check_decimal), ('programs', check_programs), ('basic', check_basic),
+          ('cycles', check_cycles), ('disasm', check_disasm), ('aztec', check_aztec), ('i8008', check_i8008)]
 
 
 def main():
