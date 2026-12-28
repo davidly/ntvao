@@ -311,7 +311,11 @@ uint64_t MOS_6502::emulate( uint16_t maxcycles )
             else if ( g_State & stateSoftReset )
             {
                 g_State &= ~stateSoftReset;
+                // NMOS reset reads three stack slots without writing them.
+                sp -= 3;
+                fInterruptDisable = true;
                 pc = get_word( 0xfffc );
+                cycles += 7;
                 continue;
             }
             else if ( g_State & stateTraceInstructions )

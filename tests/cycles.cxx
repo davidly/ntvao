@@ -29,6 +29,35 @@ static void step(unsigned expected, uint16_t next)
 
 int main()
 {
+    for (int s = 0; s < 256; ++s)
+    {
+        cpu.sp = s;
+        cpu.pc = 0x200;
+        cpu.a = 5;
+        cpu.x = 6;
+        cpu.y = 7;
+        cpu.fInterruptDisable = s & 1;
+        cpu.fNegative = (s & 2) != 0;
+        cpu.fOverflow = (s & 4) != 0;
+        cpu.fDecimal = (s & 8) != 0;
+        cpu.fZero = (s & 16) != 0;
+        cpu.fCarry = (s & 32) != 0;
+        for (int i = 0; i < 256; ++i)
+            memory[0x100 + i] = i ^ s;
+        memory[0xfffc] = 0x34;
+        memory[0xfffd] = 0x12;
+        cpu.soft_reset();
+        step(7, 0x1234);
+        if (cpu.sp != (uint8_t)(s - 3) || !cpu.fInterruptDisable ||
+            cpu.a != 5 || cpu.x != 6 || cpu.y != 7 ||
+            cpu.fNegative != ((s & 2) != 0) || cpu.fOverflow != ((s & 4) != 0) ||
+            cpu.fDecimal != ((s & 8) != 0) || cpu.fZero != ((s & 16) != 0) ||
+            cpu.fCarry != ((s & 32) != 0))
+            ++failures;
+        for (int i = 0; i < 256; ++i)
+            if (memory[0x100 + i] != (i ^ s)) ++failures;
+    }
+
     // Both JSR operands overlap the return address on the stack.
     cpu = {};
     cpu.pc = 0x17b;
