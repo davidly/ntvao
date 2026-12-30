@@ -1,15 +1,10 @@
 // NT Virtual Apple One
 // Written by David Lee
 //
-// To build on Windows debug or release:
-//    cl /std:c++17 /I. /nologo ntvao.cxx mos6502.cxx /MT /Ot /Ox /Ob2 /Oi /Qpar /O2 /EHac /Zi /DDEBUG /D_AMD64_ /link ntdll.lib user32.lib gdi32.lib /OPT:REF
-//    cl /std:c++17 /I. /nologo ntvao.cxx mos6502.cxx /MT /Ot /Ox /Ob2 /Oi /Qpar /O2 /EHac /Zi /DNDEBUG /D_AMD64_ /link ntdll.lib user32.lib gdi32.lib /OPT:REF
+// On Windows use m.bat or mr.bat (MSVC), or mg.bat or mgr.bat (MinGW).
 // To build on Linux debug or release:
 //    g++ -ggdb -Ofast -D DEBUG -I . ntvao.cxx mos6502.cxx -o ntvao
 //    g++ -ggdb -Ofast -D NDEBUG -I . ntvao.cxx mos6502.cxx -o ntvao
-// To build on Windows debug or release using Mingw64 g++: (the code is >10% faster than Microsoft's compiler)
-//    g++ -std=c++17 ntvao.cxx mos6502.cxx -I . -D DEBUG -D _MSC_VER -D _GNU_WIN -Ofast -lgdi32 -o ntvao.exe
-//    g++ -std=c++17 ntvao.cxx mos6502.cxx -I . -D NDEBUG -D _MSC_VER -D _GNU_WIN -Ofast -lgdi32 -o ntvao.exe
 // To build on Windows targeting DOS, use the Watcom compiler. It'll run pretty slowly.
 //    wcl -ml -obmir -s -0 -xs -j -oe=128 -ol+ -ot ntvao.cxx mos6502.cxx -bcl=DOS /I. /DWATCOMDOS /DNDEBUG
 //
@@ -60,13 +55,14 @@ static void configure_terminal( ConsoleConfiguration & terminal )
     terminal.MakeKeyboardInputRaw();
 }
 
-#if defined( _WIN32 ) || defined( NTVAO_SDL )
-#include <optional>
 #ifdef NTVAO_SDL
+#include <optional>
+#define SDL_MAIN_HANDLED
 #include <SDL.h>
-static bool g_useSanyo = true;
+#ifdef _WIN32
+static bool g_useSanyo = false; // One executable, opt in with -sanyo.
 #else
-static bool g_useSanyo = false;
+static bool g_useSanyo = true;  // Dedicated Sanyo executable.
 #endif
 #include "sanyo/display.hxx"
 
@@ -85,11 +81,7 @@ struct AppleConsole
         }
         if ( sanyo::openWindow() )
             return true;
-#ifdef _WIN32
-        fprintf( stderr, "Unable to open Sanyo display (error %lu)\n", GetLastError() );
-#else
         fprintf( stderr, "Unable to open Sanyo display: %s\n", SDL_GetError() );
-#endif
         return false;
     }
 
@@ -148,8 +140,10 @@ static void usage( char const * perr = 0 )
     printf( "  arguments:\n" );
     printf( "   -a      address at which the run is started, e.g. /a:0x1000\n" );
     printf( "           this overrides the default, which is 0xff00 or the first address in the input file.\n" );
-#ifdef _WIN32
+#if defined( _WIN32 ) && defined( NTVAO_SDL )
     printf( "   -sanyo  open the Sanyo VM-4092 display instead of the console.\n" );
+#endif
+#ifdef _WIN32
     printf( "   -c      don't set the console to 40x24. implies -x.\n" );
 #else
     printf( "   -c      synonym for -x.\n" );
@@ -848,6 +842,15 @@ uint64_t invoke_command( char const * pcFile, uint64_t clockrate )
         if ( !g_pConsoleConfiguration->update() )
             break;
 
+#ifdef NTVAO_SDL
+        // The keyboard reset switch is wired independently of KBDCR polling.
+        if ( sanyo::resetRequested )
+        {
+            sanyo::resetRequested = false;
+            kbd_available = false;
+            cpu.soft_reset();
+        }
+#endif
         uint64_t cycles_this_run = cpu.emulate( 1000 );
         cycles_executed += cycles_this_run;
         cycles_since_last_kbd_peek += cycles_this_run;
@@ -941,7 +944,7 @@ int main( int argc, char * argv[] )
                     else
                         usage( "colon required after a argument" );
                 }
-#ifdef _WIN32
+#if defined( _WIN32 ) && defined( NTVAO_SDL )
                 else if ( 0 == _stricmp( parg + 1, "sanyo" ) )
                     g_useSanyo = true;
 #endif

@@ -1,6 +1,6 @@
 // Run on the emulator's main thread, including Cocoa's SDL event loop.
 #pragma once
-#include "crt.hxx"
+#include "keyboard.hxx"
 #include <cstdarg>
 #include <deque>
 #include <chrono>
@@ -13,9 +13,10 @@ static CRT& crt() {
     return instance;
 }
 static Screen screen;
+static Keyboard keyboard;
+static bool resetRequested=false;
 static std::deque<char> keys;
 static bool dirty=true, closed=false;
-static const uint32_t *pixels=nullptr;
 
 static int knobAt(int x,int y) {
     for (int k=0;k<4;++k) {
@@ -36,11 +37,7 @@ static void click(int x,int y,int step) {
     adjustKnob(knobAt(x,y),step);
 }
 
-#ifdef _WIN32
-#include "win.hxx"
-#else
 #include "sdl.hxx"
-#endif
 
 static bool update(bool force=false) {
     if (closed) return false;
@@ -53,12 +50,13 @@ static bool update(bool force=false) {
     poll();
     if (closed) return false;
     bool blink=(duration_cast<milliseconds>(now.time_since_epoch()).count()/400)%2;
-    if (dirty || last!=blink || force) {
-        pixels=crt().render(screen,blink);
-        present();
+    bool redraw=dirty || last!=blink || force;
+    if (redraw) {
+        SDL_UpdateTexture(texture,nullptr,crt().render(screen,blink),CRT::width*4);
         dirty=false;
         last=blink;
     }
+    if (redraw || (keyboard.visible && keyboard.dirty)) present();
     return true;
 }
 
@@ -77,7 +75,7 @@ struct Console {
     char *portable_gets_s(char *buf,size_t capacity) {
         Screen saved=screen;
         size_t n=0;
-        while (update()) {
+        while (update() && !resetRequested) {
             if (!portable_kbhit()) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
                 continue;

@@ -5,6 +5,10 @@ This app (like many others!) emulates an Apple 1. To invoke it in that mode, run
 
 On Windows, run `ntvao.exe` for the console or `ntvao.exe -sanyo` for a 40 × 24 window. For Windows, macOS and Linux instructions, see the [Sanyo VM-4092 frontend](sanyo/README.md).
 
+<a href="sanyo/datanetics.jpg"><img src="sanyo/datanetics.jpg" width="550" alt="Apple-1 Woz Monitor on the Sanyo VM-4092 with a clickable Datanetics Rev B keyboard"></a>
+
+Press **F10** to hide or restore the keyboard and **F11** to toggle fullscreen.
+
 The [Intel 8008 interpreter](i8008/README.md) runs 8008 programs on a
 32 KiB Apple-1 or under ntvao.
 
@@ -65,8 +69,8 @@ file descriptions:
     wozmon.hex:       just the Apple 1 Monitor without BASIC. Found all over the web; I didn't author this.
     ntvao.cxx:        loads the 6502 emulator and drives the app
     mos6502.cxx:      the 6502 emulator with a few additions to enable Apple 1 emulation
-    m.bat:            builds ntvao.exe using a Visual Studio vcvars64.bat environment. mr.bat for release.
-    mg.bat            builds using mingw64 g++. mgr.bat for release.
+    m.bat:            builds ntvao.exe with Visual Studio C++, CMake and Ninja. mr.bat for release.
+    mg.bat            builds using mingw64 g++, CMake and Ninja. mgr.bat for release.
     m.sh:             builds ntvao on Linux and MacOS. mr.sh for release.
     smoke.sh:         quick smoke test (smoke.bat on Windows): runs tests/smoke.py, which checks the
                       6502 functional test, the sample .hex apps, Apple 1 BASIC, the disassembler,

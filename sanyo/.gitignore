@@ -1,3 +1,4 @@
 /sanyo
 *.exe
 *.obj
+/build-*/
