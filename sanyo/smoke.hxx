@@ -48,6 +48,13 @@ static bool checkModifiers() {
 
 static bool passed=false;
 static bool smokePoll(SDL_Window *window, SDL_Event *out) {
+    // Keep scripted events in logical coordinates, outside SDL's window filters.
+    static std::deque<SDL_Event> scripted;
+    if (!scripted.empty()) {
+        *out=scripted.front();
+        scripted.pop_front();
+        return true;
+    }
     if (SDL_PollEvent(out)) return true;
     enum Stage { initial, fullscreen, restored, hidden, shown, loop, cleared, reset, typing, guest };
     static Stage stage=initial;
@@ -71,7 +78,7 @@ static bool smokePoll(SDL_Window *window, SDL_Event *out) {
         SDL_Event up{};
         up.type=SDL_MOUSEBUTTONUP;
         up.button.button=SDL_BUTTON_LEFT;
-        SDL_PushEvent(&up);
+        scripted.push_back(up);
     };
 
     int w,h;
@@ -105,12 +112,12 @@ static bool smokePoll(SDL_Window *window, SDL_Event *out) {
         SDL_Event enter{};
         enter.type=SDL_KEYDOWN;
         enter.key.keysym.sym=SDLK_RETURN;
-        SDL_PushEvent(&enter);
+        scripted.push_back(enter);
         SDL_Event run{};
         run.type=SDL_TEXTINPUT;
         strcpy(run.text.text,"300r");
-        SDL_PushEvent(&run);
-        SDL_PushEvent(&enter);
+        scripted.push_back(run);
+        scripted.push_back(enter);
         stage=loop;
     } else if (stage==loop) {
         if (cpu.pc!=0x300) return false;
